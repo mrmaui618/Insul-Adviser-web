@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Insul-Adviser Web</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation (Desktop) -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fa-solid fa-heart-pulse"></i>
+                <span>Insul-Adviser</span>
+            </div>
+            <nav class="nav-menu">
+                <button class="nav-item active" data-tab="advisor">
+                    <i class="fa-solid fa-calculator"></i> 어드바이저
+                </button>
+                <button class="nav-item" data-tab="nutrition">
+                    <i class="fa-solid fa-utensils"></i> 식단사전
+                </button>
+                <button class="nav-item" data-tab="history">
+                    <i class="fa-solid fa-clock-rotate-left"></i> 투약기록
+                </button>
+                <button class="nav-item" data-tab="settings">
+                    <i class="fa-solid fa-gear"></i> 설정
+                </button>
+            </nav>
+            <!-- Sidebar Footer: Android App Download -->
+            <div class="sidebar-footer" style="margin-top: auto;">
+                <hr class="border-line" style="margin: 16px 0;">
+                <a href="app-debug.apk" download class="btn btn-outline w-full" style="gap: 8px; font-size: 13px; text-decoration: none;">
+                    <i class="fa-brands fa-android" style="color: #3ddc84; font-size: 16px;"></i> Android 앱 다운로드
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- 1. Advisor Tab -->
+            <section id="tab-advisor" class="tab-panel active">
+                <header class="section-header">
+                    <h1>의학 인슐린 가이드라인</h1>
+                </header>
+
+                <div class="grid-layout">
+                    <!-- Column 1: BG Summary Chart & Inputs -->
+                    <div class="flex-column gap-16">
+                        <!-- Summary Card -->
+                        <div class="card bg-summary-card">
+                            <div class="card-header-row">
+                                <div>
+                                    <h3>나의 당뇨 상태 요약</h3>
+                                    <span id="libre-sync-time-dashboard" style="font-size: 11px; color: var(--text-gray); margin-right: 8px; vertical-align: middle; display: none;"></span><span class="badge" id="libre-status-badge">데모 모드 (가상 데이터)</span>
+                                </div>
+                                <button class="btn btn-icon" id="btn-sync-libre" title="LibreView 동기화">
+                                    <i class="fa-solid fa-arrows-rotate"></i>
+                                </button>
+                            </div>
+                            <hr class="border-line">
+                            <div class="stats-row">
+                                <div class="stat-item">
+                                    <span class="stat-label">당화혈색소 추정치</span>
+                                    <span class="stat-value" id="stat-hba1c">7.6 %</span>
+                                </div>
+                                <div class="stat-divider"></div>
+                                <div class="stat-item">
+                                    <span class="stat-label">일주일 평균 혈당</span>
+                                    <span class="stat-value" id="stat-avg-glucose">176 mg/dL</span>
+                                </div>
+                            </div>
+                            <hr class="border-line">
+                            <div class="chart-container">
+                                <canvas id="glucose-chart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Inputs Card -->
+                        <div class="card">
+                            <h3>속효성 인슐린 주사 계산기</h3>
+                            <div class="input-group">
+                                <label for="input-glucose">식전 현재 혈당 (mg/dL)</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="input-glucose" placeholder="현재 혈당 입력">
+                                    <span class="input-badge" id="glucose-status-text">혈당을 입력하세요</span>
+                                </div>
+                            </div>
+                            <!-- Hidden input-carbs to preserve JS logic without visible text field -->
+                            <input type="hidden" id="input-carbs">
+
+                            <div class="input-group">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                    <label style="margin-bottom: 0;">식사음식 영양분석</label>
+                                    <button type="button" id="btn-mock-upload" style="cursor: pointer; background: none; border: none; color: var(--primary-light); font-size: 11px; font-weight: 600; padding: 0;">[테스트 이미지 채우기]</button>
+                                </div>
+                                <div style="display: flex; gap: 12px; margin-bottom: 8px; align-items: stretch;">
+                                    <!-- Left: Photo Box -->
+                                    <div style="flex: 1; display: flex; flex-direction: column;">
+                                        <div class="photo-upload-box" id="advisor-photo-box" style="min-height: 100px; height: auto; width: 100%; padding: 8px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px;">
+                                            <input type="file" id="advisor-photo-input" accept="image/*" style="display: none;" multiple>
+                                            <div class="upload-placeholder" id="advisor-photo-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;">
+                                                <i class="fa-regular fa-image" style="font-size: 16px;"></i>
+                                                <span style="font-size: 11px;">+ 사진 분석</span>
+                                            </div>
+                                            <div class="preview-container" id="advisor-photo-preview-container" style="display: none; width: 100%; flex-direction: column; gap: 8px;">
+                                                <div id="advisor-photo-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(65px, 1fr)); gap: 8px; width: 100%;">
+                                                    <!-- Dynamically generated preview items go here -->
+                                                </div>
+                                                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 8px; padding-top: 4px;">
+                                                    <button type="button" class="btn btn-add-photo" id="btn-add-advisor-photo" style="padding: 3px 8px; font-size: 10px; height: auto; width: auto; min-height: unset; position: static; flex: 1;">추가</button>
+                                                    <button class="btn btn-delete-photo" id="btn-delete-advisor-photo" style="padding: 3px 8px; font-size: 10px; height: auto; width: auto; min-height: unset; position: static; flex: 1;">삭제</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Right: Manual Entry -->
+                                    <div style="flex: 1; display: flex; flex-direction: column;">
+                                        <textarea id="input-manual-food" placeholder="메뉴(음식명) 직접 입력..." style="width: 100%; height: 100px; border: 1px solid var(--border); border-radius: 12px; padding: 10px; background-color: var(--bg-dark); color: var(--text-white); font-size: 12px; resize: none; font-family: inherit; outline: none; line-height: 1.4;"></textarea>
+                                    </div>
+                                </div>
+                                <button class="btn btn-primary w-full mt-8" id="btn-advisor-analyze-food" style="display: flex; gap: 8px; justify-content: center; align-items: center;">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> 음식 분석 🚀
+                                </button>
+                                <div id="advisor-analyze-loader" style="display: none; margin-top: 8px; text-align: center; font-size: 13px; color: var(--text-gray);">
+                                    <i class="fa-solid fa-spinner fa-spin loader-icon" style="color: var(--primary-light); margin-right: 6px;"></i> AI 분석 진행 중...
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <label for="select-exercise">식후 예정 운동</label>
+                                <select id="select-exercise">
+                                    <option value="0">운동 계획 없음 (0% 감량)</option>
+                                    <option value="1" id="exercise-walk30">식후 30분 걷기 (15% 감량)</option>
+                                    <option value="2" id="exercise-walk60">식후 1시간 걷기 (25% 감량)</option>
+                                    <option value="3" id="exercise-run30">식후 30분 달리기 (35% 감량)</option>
+                                    <option value="4" id="exercise-run60">식후 1시간 달리기 (50% 감량)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Results Circle -->
+                    <div class="flex-column gap-16">
+                        <!-- 음식 분석 결과 카드 (Food Analysis Result Card) -->
+                        <div class="card" id="advisor-ai-result-card" style="display: none; text-align: left;">
+                            <div class="card-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <div>
+                                    <h3 style="margin: 0; font-size: 15px; color: var(--primary-light);">식사 영양소 분석 리포트</h3>
+                                    <span class="text-muted text-tiny" id="advisor-ai-confidence" style="font-size: 11px;">분석 신뢰도: --</span>
+                                </div>
+                            </div>
+                            <hr class="border-line" style="margin: 8px 0; border: none; border-top: 1px solid var(--border);">
+                            
+                            <!-- 개별 음식 리스트 -->
+                            <div id="advisor-ai-foods-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;">
+                                <!-- 개별 음식 항목이 자바스크립트로 동적 렌더링됨 -->
+                            </div>
+                            
+                            <!-- 총합계 구분선 및 밑줄 영역 (ledger style) -->
+                            <div id="advisor-ai-total-section" style="border-top: 2px dashed var(--border); border-bottom: 2px double var(--primary-light); padding: 10px 0; margin-top: 12px; background: rgba(13, 148, 136, 0.03);">
+                                <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 14px; color: var(--primary-light); margin-bottom: 6px;">
+                                    <span>[총 식사 영양소 합계]</span>
+                                    <span id="advisor-ai-total-calories">-- kcal</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--text-white);">
+                                    <span>탄수(순탄수): <strong class="text-orange" id="advisor-ai-total-carbs">-- g (-- g)</strong></span>
+                                    <span>단백질: <strong class="text-teal" id="advisor-ai-total-protein">-- g</strong></span>
+                                    <span>지방: <strong class="text-yellow" id="advisor-ai-total-fat">-- g</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card text-center" id="calculation-result-card" style="display: none;">
+                            <h3>실시간 용량 계산서</h3>
+                            <div class="dose-details">
+                                <div class="dose-row">
+                                    <span>식사용 용량</span>
+                                    <strong id="dose-food">0.00 U</strong>
+                                </div>
+                                <div class="dose-row">
+                                    <span>혈당 교정 용량</span>
+                                    <strong id="dose-correction">0.00 U</strong>
+                                </div>
+                                <div class="dose-row" id="exercise-reduction-row" style="display: none;">
+                                    <span>식후 운동 감량</span>
+                                    <strong id="dose-reduction" class="text-orange">-0.00 U</strong>
+                                </div>
+                            </div>
+                            <hr class="border-line">
+                            <div class="result-circle-container">
+                                <div class="result-circle">
+                                    <span class="circle-label">권장 투여량</span>
+                                    <span class="circle-value" id="final-dose-value">0.0 U</span>
+                                    <span class="circle-sub" id="raw-dose-value">원합계: 0.00 U</span>
+                                </div>
+                            </div>
+                            <div class="info-alert">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <span id="formula-info-text">목표 혈당 120 mg/dL을 기준하고 있으며, 반올림 옵션은 0.5 단위로 적용 중입니다.</span>
+                            </div>
+                            <button class="btn btn-primary w-full" id="btn-save-log">기록 저장 및 투약 완료</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Nutrition Tab -->
+            <section id="tab-nutrition" class="tab-panel">
+                <!-- Sub tabs -->
+                <div class="sub-tab-bar">
+                    <button class="sub-tab active" data-subtab="dict">식사 사전</button>
+                    <button class="sub-tab" data-subtab="ai">AI 사진 분석</button>
+                    <button class="sub-tab" data-subtab="calc">하루 계산기</button>
+                </div>
+
+                <!-- 2-1. Food Dictionary Subtab -->
+                <div id="subtab-dict" class="subtab-panel active">
+                    <div class="grid-layout">
+                        <!-- Food Dictionary Search & List -->
+                        <div class="flex-column gap-16">
+                            <div class="search-bar-container">
+                                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                                <input type="text" id="food-search" placeholder="음식명 또는 카테고리 검색">
+                            </div>
+                            <div class="food-list-label">자주 찾는 한국인 탄수화물 사전</div>
+                            <div class="food-list" id="food-list-container">
+                                <!-- Food items will be dynamically generated -->
+                            </div>
+                        </div>
+
+                        <!-- Meal Builder Cart -->
+                        <div class="flex-column gap-16">
+                            <div class="card">
+                                <div class="card-header-row">
+                                    <h3>임시 식사 담기 (Meal Builder)</h3>
+                                    <button class="btn btn-text text-orange" id="btn-clear-cart" style="display: none;">초기화</button>
+                                </div>
+                                <div class="text-center text-muted py-24" id="cart-empty-placeholder">
+                                    사전에서 음식을 검색하여 식단을 완성하세요.
+                                </div>
+                                <div class="cart-items" id="cart-items-container"></div>
+                                <div id="cart-summary-section" style="display: none;">
+                                    <hr class="border-line">
+                                    <div class="cart-total-row">
+                                        <span>총 탄수화물 합계</span>
+                                        <strong id="cart-total-carbs">0 g</strong>
+                                    </div>
+                                    <button class="btn btn-primary w-full" id="btn-send-to-calc">인슐린 계산기로 총 탄수화물량 전송</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2-2. AI Food Photo Analyzer Subtab -->
+                <div id="subtab-ai" class="subtab-panel">
+                    <div class="ai-header-alert" id="ai-mode-alert">
+                        <!-- AI warning banner dynamically injected based on API key presence -->
+                    </div>
+
+                    <div class="grid-layout">
+                        <!-- Left: Upload and Preview Box -->
+                        <div class="flex-column gap-16">
+                            <div class="card">
+                                <h3>음식 사진 올리기</h3>
+                                <div class="photo-upload-box ai-scan-box" id="ai-upload-box">
+                                    <input type="file" id="ai-image-input" accept="image/*" style="display: none;">
+                                    <div class="upload-placeholder" id="ai-upload-placeholder">
+                                        <div class="camera-emoji">📷</div>
+                                        <span class="text-teal text-bold">음식 사진 선택하기</span>
+                                        <span class="text-muted text-small">카메라로 촬영하거나 갤러리에서 선택하세요.</span>
+                                    </div>
+                                    <div class="preview-container" id="ai-preview-container" style="display: none;">
+                                        <img id="ai-image-preview" src="" alt="분석할 사진">
+                                        <div class="laser-scanner" id="ai-laser-scanner" style="display: none;"></div>
+                                    </div>
+                                </div>
+                                <div class="flex-row gap-8 mt-12" id="ai-action-buttons" style="display: none;">
+                                    <button class="btn btn-primary flex-1" id="btn-start-ai-analysis">AI 분석 시작 🚀</button>
+                                    <button class="btn btn-outline flex-1" id="btn-clear-ai">사진 지우기</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Analysis Results -->
+                        <div class="flex-column gap-16">
+                            <!-- Loader -->
+                            <div class="card text-center py-48" id="ai-loader" style="display: none;">
+                                <i class="fa-solid fa-spinner fa-spin loader-icon"></i>
+                                <h3 class="mt-12">AI 음식 분석 중...</h3>
+                                <p class="text-muted text-small mt-4">인공지능이 영양성분을 정밀 계측하고 있습니다.</p>
+                            </div>
+
+                            <!-- Error Card -->
+                            <div class="card error-card" id="ai-error-card" style="display: none;">
+                                <div class="error-header">
+                                    <span>❌</span>
+                                    <strong class="text-red">분석 실패</strong>
+                                </div>
+                                <p class="text-muted mt-8" id="ai-error-message"></p>
+                                <button class="btn btn-outline mt-12 btn-red" id="btn-retry-ai">재시도</button>
+                            </div>
+
+                            <!-- Results Card -->
+                            <div class="card" id="ai-result-card" style="display: none;">
+                                <div class="card-header-row">
+                                    <div>
+                                        <h3>AI 분석 영양성분 결과</h3>
+                                        <span class="text-muted text-small" id="ai-confidence">분석 신뢰도: --</span>
+                                    </div>
+                                    <span class="kcal-badge" id="ai-total-calories">-- kcal</span>
+                                </div>
+                                <hr class="border-line">
+                                <div class="ai-food-info-row">
+                                    <span class="food-title" id="ai-food-name">음식 이름</span>
+                                    <span class="food-weight" id="ai-food-weight">추정 중량: 약 --g</span>
+                                </div>
+
+                                <div class="progress-container">
+                                    <div class="progress-label-row">
+                                        <span>탄수화물 (Carbs)</span>
+                                        <strong class="text-orange" id="ai-result-carbs">0.0 g</strong>
+                                    </div>
+                                    <div class="progress-bar-bg">
+                                        <div class="progress-bar-fill bg-orange" id="ai-bar-carbs" style="width: 0%"></div>
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; font-size: 11px; margin-top: 6px; color: var(--text-gray);">
+                                        <span>순탄수: <strong class="text-orange-light" id="ai-result-net-carbs">-- g</strong></span>
+                                        <span>당류: <strong id="ai-result-sugar">-- g</strong></span>
+                                        <span>식이섬유: <strong id="ai-result-fiber">-- g</strong></span>
+                                        <span>당지수(GI): <strong id="ai-result-gi" style="color: var(--primary-light);">--</strong></span>
+                                    </div>
+                                </div>
+
+                                <div class="progress-container">
+                                    <div class="progress-label-row">
+                                        <span>단백질 (Protein)</span>
+                                        <strong class="text-teal" id="ai-result-protein">0.0 g</strong>
+                                    </div>
+                                    <div class="progress-bar-bg">
+                                        <div class="progress-bar-fill bg-teal" id="ai-bar-protein" style="width: 0%"></div>
+                                    </div>
+                                </div>
+
+                                <div class="progress-container">
+                                    <div class="progress-label-row">
+                                        <span>지방 (Fat)</span>
+                                        <strong class="text-yellow" id="ai-result-fat">0.0 g</strong>
+                                    </div>
+                                    <div class="progress-bar-bg">
+                                        <div class="progress-bar-fill bg-yellow" id="ai-bar-fat" style="width: 0%"></div>
+                                    </div>
+                                </div>
+
+                                <hr class="border-line">
+                                <div class="flex-column gap-8">
+                                    <button class="btn btn-outline w-full" id="btn-ai-add-to-cart">🛒 임시 식단(Meal Builder)에 추가</button>
+                                    <button class="btn btn-primary w-full" id="btn-ai-send-to-calc">💉 인슐린 계산기로 탄수화물 전송</button>
+                                </div>
+                                <div class="json-save-banner mt-12">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                    <span>💾 분석 결과가 내부 저장소의 ai_analysis_history.json 파일에 JSON 형식으로 자동 저장되었습니다.</span>
+                                </div>
+                                <button class="btn btn-text text-teal w-full mt-8" id="btn-download-json-history">
+                                    <i class="fa-solid fa-file-arrow-down"></i> 전체 분석 기록(JSON) 다운로드
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2-3. Daily Recommended Carbs Calculator Subtab -->
+                <div id="subtab-calc" class="subtab-panel">
+                    <div class="grid-layout">
+                        <!-- BMR/TDEE Calculator Form -->
+                        <div class="flex-column gap-16">
+                            <div class="card">
+                                <h3>일일 에너지 소비량 & 탄수화물 계산기</h3>
+                                <div class="input-group">
+                                    <label>성별</label>
+                                    <div class="radio-group">
+                                        <label class="radio-label">
+                                            <input type="radio" name="bmr-gender" value="male" checked> 남성
+                                        </label>
+                                        <label class="radio-label">
+                                            <input type="radio" name="bmr-gender" value="female"> 여성
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="input-group">
+                                    <label for="bmr-age">나이 (세)</label>
+                                    <input type="number" id="bmr-age" value="45">
+                                </div>
+                                <div class="input-group">
+                                    <label for="bmr-height">신장 (cm)</label>
+                                    <input type="number" id="bmr-height" value="173">
+                                </div>
+                                <div class="input-group">
+                                    <label for="bmr-weight">체중 (kg)</label>
+                                    <input type="number" id="bmr-weight" value="68">
+                                </div>
+                                <div class="input-group">
+                                    <label for="bmr-activity">활동 수준</label>
+                                    <select id="bmr-activity">
+                                        <option value="1.2">활동 거의 없음</option>
+                                        <option value="1.375">가벼운 활동 (주 1~3회)</option>
+                                        <option value="1.55">보통 활동 (주 3~5회)</option>
+                                        <option value="1.725">많은 활동 (주 6~7회)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Results Display -->
+                        <div class="flex-column gap-16">
+                            <div class="card">
+                                <h3>칼로리 및 영양 분석 결과</h3>
+                                <div class="dose-details">
+                                    <div class="dose-row">
+                                        <span>기초 대사량 (BMR)</span>
+                                        <strong id="stat-bmr">-- kcal</strong>
+                                    </div>
+                                    <div class="dose-row">
+                                        <span>일일 총 대사량 (TDEE)</span>
+                                        <strong class="text-teal" id="stat-tdee">-- kcal</strong>
+                                    </div>
+                                </div>
+                                <hr class="border-line">
+                                <div class="flex-column gap-12">
+                                    <div class="diet-plan-box">
+                                        <span class="diet-plan-label">표준 탄수화물 식단 (50% 칼로리)</span>
+                                        <div class="diet-plan-row">
+                                            <span>하루 권장량</span>
+                                            <strong class="text-orange" id="diet-standard-carbs">-- g / 하루</strong>
+                                        </div>
+                                        <span class="diet-plan-sub" id="diet-standard-meal-carbs">끼니당 평균 약 --g 분배 권장</span>
+                                    </div>
+
+                                    <div class="diet-plan-box">
+                                        <span class="diet-plan-label">저탄수화물 식단 (35% 칼로리)</span>
+                                        <div class="diet-plan-row">
+                                            <span>하루 권장량</span>
+                                            <strong class="text-teal" id="diet-low-carbs">-- g / 하루</strong>
+                                        </div>
+                                        <span class="diet-plan-sub" id="diet-low-meal-carbs">끼니당 평균 약 --g 분배 권장</span>
+                                    </div>
+                                </div>
+                                <div class="footer-ref text-muted mt-12">
+                                    참조 사이트: calculator.net Carbohydrate Calculator 가이드라인을 기반하여 계산되었습니다.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. History Tab -->
+            <section id="tab-history" class="tab-panel">
+                <header class="section-header">
+                    <h1>투약 로그 내역</h1>
+                </header>
+
+                <div class="flex-column gap-16">
+                    <!-- Stats Card -->
+                    <div class="card">
+                        <div class="card-header-row">
+                            <h3>투약 기록 통계 요약</h3>
+                            <button class="btn btn-text text-red" id="btn-clear-logs" style="display: none;">기록 비우기</button>
+                        </div>
+                        <hr class="border-line">
+                        <div class="stats-grid-3">
+                            <div class="stat-item text-center">
+                                <span class="stat-label">기록 평균 혈당</span>
+                                <span class="stat-value text-bold" id="history-avg-glucose">--</span>
+                            </div>
+                            <div class="stat-item text-center">
+                                <span class="stat-label">총 인슐린 투여</span>
+                                <span class="stat-value text-orange text-bold" id="history-total-insulin">--</span>
+                            </div>
+                            <div class="stat-item text-center">
+                                <span class="stat-label">총 탄수화물 섭취</span>
+                                <span class="stat-value text-teal text-bold" id="history-total-carbs">--</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Log entries container -->
+                    <div class="log-entries-list" id="logs-container">
+                        <!-- Log cards will be loaded here dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. Settings Tab -->
+            <section id="tab-settings" class="tab-panel">
+                <header class="section-header">
+                    <h1>앱 구성 설정</h1>
+                </header>
+
+                <div class="flex-column gap-16 max-w-600">
+                    <!-- Android App Download Card -->
+                    <div class="card" style="border-color: rgba(61, 220, 132, 0.3);">
+                        <div class="flex-row gap-12 align-center">
+                            <span style="font-size: 24px;">🤖</span>
+                            <div class="flex-1">
+                                <strong class="text-small">Insul-Adviser Android 앱</strong>
+                                <p class="text-muted text-tiny mt-2">모바일 기기에서 실시간 혈당 모니터링과 음식 사진 분석을 편리하게 이용하세요.</p>
+                            </div>
+                            <a href="app-debug.apk" download class="btn btn-primary btn-sm" style="background-color: #3ddc84; color: #000; text-decoration: none; padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 700;">다운로드</a>
+                        </div>
+                    </div>
+
+                    <!-- Base params -->
+                    <div class="card">
+                        <h3>의학 기초 매개변수 설정</h3>
+                        <div class="input-group">
+                            <label for="settings-target-glucose">식사 전 목표 혈당 (mg/dL)</label>
+                            <input type="number" id="settings-target-glucose" value="120">
+                        </div>
+                        <div class="input-group">
+                            <label for="settings-icr">탄수화물 계수 (ICR - 1U당 탄수화물g)</label>
+                            <input type="number" id="settings-icr" value="10" step="0.1">
+                        </div>
+                        <div class="input-group">
+                            <label for="settings-isf">혈당 교정 계수 (ISF - 1U당 낮추는 혈당)</label>
+                            <input type="number" id="settings-isf" value="50" step="0.1">
+                        </div>
+                    </div>
+
+                    <!-- Rounding Mode -->
+                    <div class="card">
+                        <h3>인슐린 용량 반올림 설정</h3>
+                        <p class="text-muted text-small mb-12">주사기나 펜의 정밀도에 맞춰 계산 결과를 반올림합니다.</p>
+                        <div class="rounding-options">
+                            <button class="btn btn-outline btn-rounding" data-rounding="NONE">무반올림</button>
+                            <button class="btn btn-outline btn-rounding active" data-rounding="0.5">0.5 U 단위</button>
+                            <button class="btn btn-outline btn-rounding" data-rounding="1.0">1.0 U 단위</button>
+                        </div>
+                    </div>
+
+                    <!-- Exercise reduction rates -->
+                    <div class="card">
+                        <h3>운동에 따른 인슐린 감량 비율 설정</h3>
+                        <div class="slider-group">
+                            <div class="slider-header">
+                                <span>식후 30분 걷기 감량율</span>
+                                <strong class="text-teal" id="val-walk30">15%</strong>
+                            </div>
+                            <input type="range" id="slider-walk30" min="0" max="80" value="15">
+                        </div>
+                        <div class="slider-group">
+                            <div class="slider-header">
+                                <span>식후 1시간 걷기 감량율</span>
+                                <strong class="text-teal" id="val-walk60">25%</strong>
+                            </div>
+                            <input type="range" id="slider-walk60" min="0" max="80" value="25">
+                        </div>
+                        <div class="slider-group">
+                            <div class="slider-header">
+                                <span>식후 30분 달리기 감량율</span>
+                                <strong class="text-orange" id="val-run30">35%</strong>
+                            </div>
+                            <input type="range" id="slider-run30" min="0" max="80" value="35">
+                        </div>
+                        <div class="slider-group">
+                            <div class="slider-header">
+                                <span>식후 1시간 달리기 감량율</span>
+                                <strong class="text-orange" id="val-run60">50%</strong>
+                            </div>
+                            <input type="range" id="slider-run60" min="0" max="80" value="50">
+                        </div>
+                    </div>
+
+                    <!-- Libre sync simulation -->
+                    <div class="card">
+                        <h3>LibreView (Libre LinkUp) 연동 설정</h3>
+                        <p class="text-muted text-small mb-12">연속혈당측정기 계정을 연동하여 혈당 변화와 통계를 가져옵니다.</p>
+                        <div class="input-group">
+                            <label for="settings-libre-email">Libre LinkUp 이메일 주소</label>
+                            <input type="email" id="settings-libre-email" placeholder="email@example.com">
+                        </div>
+                        <div class="input-group">
+                            <label for="settings-libre-password">비밀번호</label>
+                            <input type="password" id="settings-libre-password" placeholder="••••••••">
+                        </div>
+                        <div class="input-group">
+                            <label>서버 지역 선택</label>
+                            <div class="region-buttons">
+                                <button class="btn btn-outline btn-region active" data-region="ap">한국/아태</button>
+                                <button class="btn btn-outline btn-region" data-region="us">미국</button>
+                                <button class="btn btn-outline btn-region" data-region="eu">유럽</button>
+                                <button class="btn btn-outline btn-region" data-region="de">독일</button>
+                            </div>
+                        </div>
+                        <hr class="border-line">
+                        <div class="card-header-row py-4">
+                            <div>
+                                <span class="text-muted text-small">연결 상태</span>
+                                <div class="flex-row gap-6 align-center mt-2">
+                                    <span class="status-dot dot-orange" id="libre-connection-dot"></span>
+                                    <strong class="text-small" id="libre-connection-text">데모 모드 (가상 데이터)</strong>
+                                </div>
+                                <span class="text-muted text-tiny mt-2" id="libre-sync-time" style="display: none;">최근 동기화: --</span>
+                            </div>
+                            <button class="btn btn-outline btn-sm btn-red" id="btn-disconnect-libre" style="display: none;">연동 해제</button>
+                        </div>
+                        <button class="btn btn-primary w-full mt-12" id="btn-save-libre-sync">LibreView 동기화 시작</button>
+                    </div>
+
+                    <!-- Gemini API Key -->
+                    <div class="card">
+                        <h3>Gemini AI API 키 설정</h3>
+                        <p class="text-muted text-small mb-12">식사 사진을 업로드하여 영양 성분을 자동으로 분석하는 데 사용되는 구글 Gemini API 키를 설정합니다.</p>
+                        <div class="input-group">
+                            <label for="settings-gemini-key">Gemini API 키 입력</label>
+                            <input type="password" id="settings-gemini-key" placeholder="AI 분석용 API Key">
+                        </div>
+                        <div class="text-orange text-tiny mt-4" id="gemini-key-warning">
+                            💡 키가 비어 있을 경우 시뮬레이션 모드로 데모 영양성분 분석이 작동합니다.
+                        </div>
+                    </div>
+
+                    <!-- Global Save -->
+                    <button class="btn btn-primary w-full py-14" id="btn-save-all-settings">설정 저장</button>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Navigation Bar (Mobile View) -->
+        <nav class="bottom-nav">
+            <button class="bottom-nav-item active" data-tab="advisor">
+                <i class="fa-solid fa-calculator"></i>
+                <span>어드바이저</span>
+            </button>
+            <button class="bottom-nav-item" data-tab="nutrition">
+                <i class="fa-solid fa-utensils"></i>
+                <span>식단사전</span>
+            </button>
+            <button class="bottom-nav-item" data-tab="history">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>투약기록</span>
+            </button>
+            <button class="bottom-nav-item" data-tab="settings">
+                <i class="fa-solid fa-gear"></i>
+                <span>설정</span>
+            </button>
+        </nav>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+    <script src="app.js?v=5" charset="UTF-8"></script>
+</body>
+</html>
